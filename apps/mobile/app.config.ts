@@ -104,11 +104,5 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     firebaseMessagingSenderId: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
     firebaseAppId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
   },
-  updates: {
-    fallbackToCacheTimeout: 0,
-    url: `https://u.expo.dev/${process.env.EAS_PROJECT_ID ?? ''}`,
-  },
-  runtimeVersion: {
-    policy: 'appVersion',
-  },
+  
 });

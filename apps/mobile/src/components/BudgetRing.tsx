@@ -1,12 +1,14 @@
 import React, { useEffect } from 'react';
 import { View, StyleSheet, Text } from 'react-native';
-import { Canvas, Path, Skia, Paint, StrokeCap, StrokeJoin } from '@shopify/react-native-skia';
-import {
+import Svg, { Circle } from 'react-native-svg';
+import Animated, {
+  useAnimatedProps,
   useSharedValue,
   withSpring,
-  withTiming,
 } from 'react-native-reanimated';
 import { colors, typography } from '../theme';
+
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 interface BudgetRingProps {
   spent: number;
@@ -41,10 +43,6 @@ export function BudgetRing({
     });
   }, [percentage, progress]);
 
-  // Background Ring Path
-  const bgPath = Skia.Path.Make();
-  bgPath.addCircle(center, center, radius);
-
   // Determine color based on progress
   const getColor = () => {
     if (isOverBudget) return colors.error;
@@ -54,38 +52,35 @@ export function BudgetRing({
 
   const ringColor = getColor();
 
-  // Create arc for progress
-  // Since Skia paths in React Native Skia can't easily animate raw sweeping arcs via Reanimated natively without a custom layout effect,
-  // the typical workaround is animating the strokeDashoffset on a full circle, or generating the path per frame.
-  
-  // For a simple solid animation, strokeDashoffset is best.
   const circumference = 2 * Math.PI * radius;
+  const animatedCircleProps = useAnimatedProps(() => ({
+    strokeDashoffset: circumference * (1 - progress.value),
+  }));
 
   return (
     <View style={[styles.container, { width: size, height: size }]}>
-      <Canvas style={{ width: size, height: size }}>
-        {/* Background Track */}
-        <Path
-          path={bgPath}
-          color={colors.border}
-          style="stroke"
+      <Svg width={size} height={size}>
+        <Circle
+          cx={center}
+          cy={center}
+          r={radius}
+          fill="none"
+          stroke={colors.border}
           strokeWidth={strokeWidth}
         />
-        
-        {/* Progress Ring */}
-        <Path
-          path={bgPath}
-          color={ringColor}
-          style="stroke"
+        <AnimatedCircle
+          animatedProps={animatedCircleProps}
+          cx={center}
+          cy={center}
+          r={radius}
+          fill="none"
+          stroke={ringColor}
           strokeWidth={strokeWidth}
-          strokeCap="round"
-          start={0}
-          end={progress}
-          // Rotate -90deg to start at 12 o'clock
-          transform={[{ rotate: -Math.PI / 2 }, { translateX: -size }, { translateY: 0 }]}
-          origin={{ x: center, y: center }}
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          transform={`rotate(-90 ${center} ${center})`}
         />
-      </Canvas>
+      </Svg>
       
       {/* Inner Content */}
       <View style={styles.innerContent}>

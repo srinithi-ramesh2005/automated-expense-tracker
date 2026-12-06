@@ -2,21 +2,23 @@
   "name": "expense-tracker-monorepo",
   "version": "1.0.0",
   "private": true,
+  "main": "apps/mobile/index.ts",
   "description": "Investor-grade expense tracker — React Native (Expo) + Firebase + Next.js Admin",
   "workspaces": [
     "packages/shared",
     "apps/mobile",
-    "apps/web",
-    "apps/functions"
+    "apps/web"
   ],
+  "overrides": {
+    "react": "19.1.0",
+    "react-dom": "19.1.0"
+  },
   "scripts": {
     "mobile": "npm run --workspace=apps/mobile",
     "web": "npm run --workspace=apps/web",
-    "functions": "npm run --workspace=apps/functions",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present",
-    "clean": "rm -rf node_modules apps/*/node_modules packages/*/node_modules"
+    "test": "npm run test --workspaces --if-present"
   },
   "engines": {
     "node": ">=18.0.0"

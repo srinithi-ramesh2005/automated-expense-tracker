@@ -16,7 +16,7 @@ export function CategoryDrilldownScreen(): React.ReactElement {
   const route = useRoute<any>();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const categoryId = route.params?.categoryId || 'other';
-  const range = route.params?.range || 'month';
+  const range = route.params?.period || route.params?.range || 'month';
 
   const { transactions } = useTransactionStore();
 
@@ -52,11 +52,10 @@ export function CategoryDrilldownScreen(): React.ReactElement {
 
       <View style={styles.listContainer}>
         <Text style={styles.listTitle}>Transactions</Text>
-        <FlashList
+        <FlashList<any>
           data={categoryTransactions}
-          keyExtractor={(item) => item.id}
-          renderItem={({ item }) => <TransactionCard transaction={item} onPress={handleTransactionPress} />}
-          estimatedItemSize={76}
+          keyExtractor={(item: any) => item.id}
+          renderItem={({ item }: { item: any }) => <TransactionCard transaction={item} onPress={handleTransactionPress} />}
           contentContainerStyle={styles.listContent}
         />
       </View>

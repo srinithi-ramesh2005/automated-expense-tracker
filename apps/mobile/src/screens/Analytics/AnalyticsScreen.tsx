@@ -19,59 +19,107 @@ export function AnalyticsScreen(): React.ReactElement {
   const { transactions } = useTransactionStore();
   const [range, setRange] = useState<TimeRange>('month');
 
-  const totalSpent = transactions
-    .filter(t => t.type === 'debit' && !t.isDeleted)
-    .reduce((sum, t) => sum + t.amountPaise, 0);
+  // Filter transactions based on selected range
+  const filteredTransactions = React.useMemo(() => {
+    const now = new Date();
+    return transactions.filter(t => {
+      if (t.isDeleted) return false;
+      const tDate = new Date(t.date);
+      if (isNaN(tDate.getTime())) return true;
+      const diffDays = Math.ceil((now.getTime() - tDate.getTime()) / (1000 * 60 * 60 * 24));
+      if (range === 'week') return diffDays <= 7;
+      if (range === 'month') return diffDays <= 30;
+      if (range === 'year') return diffDays <= 365;
+      return true;
+    });
+  }, [transactions, range]);
 
-  const totalIncome = transactions
-    .filter(t => t.type === 'credit' && !t.isDeleted)
-    .reduce((sum, t) => sum + t.amountPaise, 0);
+  const totalSpent = React.useMemo(() => {
+    return filteredTransactions
+      .filter(t => t.type === 'debit')
+      .reduce((sum, t) => sum + t.amountPaise, 0);
+  }, [filteredTransactions]);
+
+  const totalIncome = React.useMemo(() => {
+    return filteredTransactions
+      .filter(t => t.type === 'credit')
+      .reduce((sum, t) => sum + t.amountPaise, 0);
+  }, [filteredTransactions]);
 
   // Group by category for donut chart
-  const categoryMap = new Map<string, number>();
-  transactions.forEach(t => {
-    if (t.type === 'debit' && !t.isDeleted) {
-      const current = categoryMap.get(t.category) || 0;
-      categoryMap.set(t.category, current + t.amountPaise);
+  const donutData = React.useMemo(() => {
+    const categoryMap = new Map<string, number>();
+    filteredTransactions.forEach(t => {
+      if (t.type === 'debit') {
+        const current = categoryMap.get(t.category) || 0;
+        categoryMap.set(t.category, current + t.amountPaise);
+      }
+    });
+
+    return Array.from(categoryMap.entries()).map(([cat, amount]) => ({
+      label: CATEGORY_NAMES[cat] || 'Other',
+      value: amount,
+      color: CATEGORY_COLORS[cat] || colors.primary,
+      categoryId: cat,
+    })).sort((a, b) => b.value - a.value);
+  }, [filteredTransactions]);
+
+  // Calculate dynamic bar chart data
+  const barData = React.useMemo(() => {
+    const now = new Date();
+
+    if (range === 'week') {
+      const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      const dayTotals = [0, 0, 0, 0, 0, 0, 0];
+      filteredTransactions.forEach(t => {
+        if (t.type === 'debit') {
+          const day = new Date(t.date).getDay();
+          dayTotals[day] += t.amountPaise;
+        }
+      });
+      return days.map((d, i) => ({ label: d, value: dayTotals[i] }));
     }
-  });
 
-  const donutData = Array.from(categoryMap.entries()).map(([cat, amount]) => ({
-    label: CATEGORY_NAMES[cat] || 'Other',
-    value: amount,
-    color: CATEGORY_COLORS[cat] || colors.primary,
-    categoryId: cat,
-  })).sort((a, b) => b.value - a.value);
-
-  // Calculate dynamic bar chart data (last 4 weeks)
-  const now = new Date();
-  const weeks = [0, 0, 0, 0];
-  
-  transactions.forEach(t => {
-    if (t.type === 'debit' && !t.isDeleted) {
-      const tDate = new Date(t.date);
-      const diffTime = Math.abs(now.getTime() - tDate.getTime());
-      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-      
-      if (diffDays <= 7) weeks[3] += t.amountPaise;
-      else if (diffDays <= 14) weeks[2] += t.amountPaise;
-      else if (diffDays <= 21) weeks[1] += t.amountPaise;
-      else if (diffDays <= 28) weeks[0] += t.amountPaise;
+    if (range === 'year') {
+      const quarters = ['Q1', 'Q2', 'Q3', 'Q4'];
+      const quarterTotals = [0, 0, 0, 0];
+      filteredTransactions.forEach(t => {
+        if (t.type === 'debit') {
+          const month = new Date(t.date).getMonth();
+          const q = Math.floor(month / 3);
+          quarterTotals[q] += t.amountPaise;
+        }
+      });
+      return quarters.map((q, i) => ({ label: q, value: quarterTotals[i] }));
     }
-  });
 
-  const barData = [
-    { label: 'W1', value: weeks[0] },
-    { label: 'W2', value: weeks[1] },
-    { label: 'W3', value: weeks[2] },
-    { label: 'W4', value: weeks[3] },
-  ];
+    // Default: month -> 4 weeks
+    const weeks = [0, 0, 0, 0];
+    filteredTransactions.forEach(t => {
+      if (t.type === 'debit') {
+        const tDate = new Date(t.date);
+        const diffTime = Math.abs(now.getTime() - tDate.getTime());
+        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        if (diffDays <= 7) weeks[3] += t.amountPaise;
+        else if (diffDays <= 14) weeks[2] += t.amountPaise;
+        else if (diffDays <= 21) weeks[1] += t.amountPaise;
+        else if (diffDays <= 28) weeks[0] += t.amountPaise;
+      }
+    });
+
+    return [
+      { label: 'W1', value: weeks[0] },
+      { label: 'W2', value: weeks[1] },
+      { label: 'W3', value: weeks[2] },
+      { label: 'W4', value: weeks[3] },
+    ];
+  }, [filteredTransactions, range]);
 
   const handleCategoryPress = (categoryId: string) => {
     navigation.navigate('CategoryDrilldown', { categoryId, period: range });
   };
 
-  const hasData = transactions.length > 0;
+  const hasData = filteredTransactions.length > 0;
 
   return (
     <ScrollView style={[styles.container, { paddingTop: Math.max(insets.top, spacing.md) }]} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>

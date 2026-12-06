@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, StyleSheet, Text } from 'react-native';
-import { Canvas, Path, Skia } from '@shopify/react-native-skia';
+import Svg, { Rect, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { colors, radius, spacing } from '../../theme/tokens';
 import { typography } from '../../theme/typography';
 
@@ -24,39 +24,34 @@ export function BarChart({
   barColor = colors.primary,
   showLabels = true,
 }: BarChartProps): React.ReactElement {
-  
-  // Calculate paths
-  const { path, maxValue } = useMemo(() => {
-    const p = Skia.Path.Make();
-    if (!data || data.length === 0) return { path: p, maxValue: 0 };
+  const padding = 10;
+  const availableWidth = width - padding * 2;
+  const availableHeight = height - (showLabels ? 30 : 10);
 
-    const max = Math.max(...data.map(d => d.value), 1); // Avoid division by zero
-    
-    // Chart dimensions
-    const padding = 10;
-    const availableWidth = width - (padding * 2);
-    const availableHeight = height - (showLabels ? 30 : 10);
-    
-    const barWidth = Math.max((availableWidth / data.length) - 8, 4);
-    
-    data.forEach((item, index) => {
+  const bars = useMemo(() => {
+    if (!data || data.length === 0) return [];
+    const max = Math.max(...data.map(d => d.value), 1);
+    const barWidth = Math.max(availableWidth / data.length - 8, 8);
+
+    return data.map((item, index) => {
       const normalizedValue = item.value / max;
-      const barHeight = Math.max(normalizedValue * availableHeight, 4); // Min height of 4
-      
-      const x = padding + (index * (availableWidth / data.length)) + ((availableWidth / data.length) - barWidth) / 2;
+      const barHeight = Math.max(normalizedValue * availableHeight, 4);
+      const x =
+        padding +
+        index * (availableWidth / data.length) +
+        (availableWidth / data.length - barWidth) / 2;
       const y = availableHeight - barHeight;
-      
-      // Draw rounded rect
-      p.addRRect(
-        Skia.RRectXY(
-          Skia.XYWHRect(x, y, barWidth, barHeight),
-          4, 4 // Border radius
-        )
-      );
-    });
 
-    return { path: p, maxValue: max };
-  }, [data, height, width, showLabels]);
+      return {
+        x,
+        y,
+        width: barWidth,
+        height: barHeight,
+        value: item.value,
+        label: item.label,
+      };
+    });
+  }, [data, availableWidth, availableHeight, padding]);
 
   if (!data || data.length === 0) {
     return (
@@ -68,15 +63,32 @@ export function BarChart({
 
   return (
     <View style={styles.container}>
-      <Canvas style={{ width, height: height - (showLabels ? 20 : 0) }}>
-        <Path path={path} color={barColor} />
-      </Canvas>
-      
+      <Svg width={width} height={availableHeight + 4}>
+        <Defs>
+          <LinearGradient id="barGrad" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={barColor} stopOpacity="1" />
+            <Stop offset="1" stopColor={barColor} stopOpacity="0.6" />
+          </LinearGradient>
+        </Defs>
+        {bars.map((bar, index) => (
+          <Rect
+            key={index}
+            x={bar.x}
+            y={bar.y}
+            width={bar.width}
+            height={bar.height}
+            rx={4}
+            ry={4}
+            fill="url(#barGrad)"
+          />
+        ))}
+      </Svg>
+
       {showLabels && (
         <View style={[styles.labelsContainer, { width }]}>
           {data.map((item, index) => (
-            <Text 
-              key={index} 
+            <Text
+              key={index}
               style={[styles.label, { width: width / data.length }]}
               numberOfLines={1}
             >
@@ -117,3 +129,4 @@ const styles = StyleSheet.create({
     fontSize: 10,
   },
 });
+

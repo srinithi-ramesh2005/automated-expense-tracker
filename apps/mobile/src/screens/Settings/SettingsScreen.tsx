@@ -111,7 +111,7 @@ export function SettingsScreen(): React.ReactElement {
             rightContent={
               <Switch 
                 value={darkMode} 
-                onValueChange={(val) => updateSettings({ theme: val ? 'dark' : 'light' })} 
+                onValueChange={(val) => updateSettings({ theme: val ? 'dark' : 'system' })} 
                 trackColor={{ true: colors.primary }}
               />
             } 

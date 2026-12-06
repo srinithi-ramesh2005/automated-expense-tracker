@@ -30,7 +30,7 @@ export function AccountScreen(): React.ReactElement {
           <Text style={styles.name}>{user?.name || 'Guest'}</Text>
           <Text style={styles.email}>{user?.email || 'Not connected'}</Text>
           <View style={styles.badge}>
-            <Text style={styles.badgeText}>{user?.plan === 'pro' ? 'Pro Member' : 'Free Plan'}</Text>
+            <Text style={styles.badgeText}>{user?.plan === 'premium' ? 'Pro Member' : 'Free Plan'}</Text>
           </View>
         </View>
 

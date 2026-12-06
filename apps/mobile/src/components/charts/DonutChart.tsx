@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, StyleSheet, Text } from 'react-native';
-import { Canvas, Path, Skia } from '@shopify/react-native-skia';
+import Svg, { Circle } from 'react-native-svg';
 import { colors, radius, spacing } from '../../theme/tokens';
 import { typography } from '../../theme/typography';
 
@@ -25,63 +25,92 @@ export function DonutChart({
   centerLabel,
   centerValue,
 }: DonutChartProps): React.ReactElement {
-  
-  const { paths, total } = useMemo(() => {
-    if (!data || data.length === 0) return { paths: [], total: 0 };
+  const center = size / 2;
+  const r = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * r;
 
-    const totalValue = data.reduce((acc, curr) => acc + curr.value, 0);
-    const center = size / 2;
-    const radius = center - strokeWidth;
-    
-    let currentAngle = -Math.PI / 2; // Start at 12 o'clock (-90 deg)
-    
-    const calculatedPaths = data.map((item) => {
-      const percentage = item.value / totalValue;
-      const sweepAngle = percentage * 2 * Math.PI;
-      
-      const path = Skia.Path.Make();
-      path.addArc(
-        Skia.XYWHRect(strokeWidth, strokeWidth, size - strokeWidth * 2, size - strokeWidth * 2),
-        (currentAngle * 180) / Math.PI,
-        (sweepAngle * 180) / Math.PI
-      );
-      
-      currentAngle += sweepAngle;
-      
+  const { slices, total } = useMemo(() => {
+    if (!data || data.length === 0) return { slices: [], total: 0 };
+
+    const totalVal = data.reduce((acc, curr) => acc + curr.value, 0);
+    if (totalVal === 0) return { slices: [], total: 0 };
+
+    let accumulated = 0;
+    const computedSlices = data.map((item) => {
+      const percentage = item.value / totalVal;
+      const length = percentage * circumference;
+      // Add a tiny 2px gap if there are multiple slices
+      const dashLength = data.length > 1 ? Math.max(length - 2, 1) : length;
+      const offset = -accumulated;
+      accumulated += length;
+
       return {
-        path,
         color: item.color,
+        strokeDasharray: `${dashLength} ${circumference}`,
+        strokeDashoffset: offset,
       };
     });
 
-    return { paths: calculatedPaths, total: totalValue };
-  }, [data, size, strokeWidth]);
+    return { slices: computedSlices, total: totalVal };
+  }, [data, circumference]);
 
   if (!data || data.length === 0 || total === 0) {
     return (
-      <View style={[styles.emptyContainer, { height: size, width: size, borderRadius: size / 2 }]}>
-        <Text style={styles.emptyText}>No data</Text>
+      <View style={[styles.container, { width: size, height: size }]}>
+        <Svg width={size} height={size}>
+          <Circle
+            cx={center}
+            cy={center}
+            r={r}
+            fill="none"
+            stroke={colors.border}
+            strokeWidth={strokeWidth}
+          />
+        </Svg>
+        <View style={styles.centerContent}>
+          <Text style={styles.emptyText}>No expenses</Text>
+        </View>
       </View>
     );
   }
 
   return (
     <View style={[styles.container, { width: size, height: size }]}>
-      <Canvas style={{ width: size, height: size }}>
-        {paths.map((item, index) => (
-          <Path
+      <Svg width={size} height={size}>
+        {/* Background track */}
+        <Circle
+          cx={center}
+          cy={center}
+          r={r}
+          fill="none"
+          stroke={colors.surfaceHover}
+          strokeWidth={strokeWidth}
+        />
+        {/* Slices */}
+        {slices.map((slice, index) => (
+          <Circle
             key={index}
-            path={item.path}
-            color={item.color}
-            style="stroke"
+            cx={center}
+            cy={center}
+            r={r}
+            fill="none"
+            stroke={slice.color}
             strokeWidth={strokeWidth}
-            strokeCap="butt"
+            strokeDasharray={slice.strokeDasharray}
+            strokeDashoffset={slice.strokeDashoffset}
+            strokeLinecap="butt"
+            transform={`rotate(-90 ${center} ${center})`}
           />
         ))}
-      </Canvas>
-      
+      </Svg>
+
       {(centerLabel || centerValue) && (
-        <View style={[styles.centerContent, { width: size - strokeWidth * 2, height: size - strokeWidth * 2 }]}>
+        <View
+          style={[
+            styles.centerContent,
+            { width: size - strokeWidth * 2, height: size - strokeWidth * 2 },
+          ]}
+        >
           {centerLabel && <Text style={styles.centerLabel}>{centerLabel}</Text>}
           {centerValue && <Text style={styles.centerValue}>{centerValue}</Text>}
         </View>
@@ -94,14 +123,6 @@ const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  emptyContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surfaceHover,
-    borderWidth: 2,
-    borderColor: colors.border,
-    borderStyle: 'dashed',
   },
   emptyText: {
     ...typography.caption,
@@ -123,3 +144,4 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 });
+
